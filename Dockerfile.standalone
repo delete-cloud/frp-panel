@@ -1,11 +1,14 @@
+# syntax=docker/dockerfile:1.7
+
 # Stage 1: Building frontend
 FROM node:20-alpine AS frontend
 WORKDIR /app/www
 # RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apk/repositories
 RUN apk update --no-cache && apk add --no-cache tzdata git openssh
 # RUN npm config set registry https://registry.npmmirror.com
-COPY www/package*.json .
-RUN corepack enable && corepack prepare pnpm@latest-9 --activate && pnpm install
+COPY www/package.json www/pnpm-lock.yaml ./
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    corepack enable && corepack prepare pnpm@latest-9 --activate && pnpm install --frozen-lockfile --prefer-offline
 
 COPY www/api/ ./api
 COPY www/components/ ./components
@@ -27,17 +30,20 @@ COPY www/*.json ./
 RUN ls && mkdir -p ../cmd/frpp && pnpm build
 
 # Stage 2: Building binary
-FROM golang:1.22-alpine AS builder
+FROM golang:1.24-alpine AS builder
 WORKDIR /app
 # RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.tuna.tsinghua.edu.cn/g' /etc/apk/repositories
 RUN apk update --no-cache && apk add --no-cache tzdata git bash
 COPY go.mod go.sum ./
 # RUN CGO_ENABLED=0 GOPROXY=https://goproxy.cn,https://proxy.golang.org,direct go mod download
-RUN CGO_ENABLED=0 go mod download
+RUN --mount=type=cache,target=/go/pkg/mod \
+    CGO_ENABLED=0 GOPROXY=https://proxy.golang.org,direct go mod download
 COPY . .
 RUN rm -rf /app/cmd/frpp/out
 COPY --from=frontend /app/www/out ./cmd/frpp/out
-RUN rm -rf /app/dist/frp* && ./build.sh --skip-frontend --current 
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    rm -rf /app/dist/frp* && ./build.sh --skip-frontend --current
 
 # Stage 3: Build image
 FROM alpine:latest

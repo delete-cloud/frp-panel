@@ -121,7 +121,7 @@ func (q *networkQuery) ListNetworksWithKeyword(userInfo models.UserInfo, page, p
 	if err := db.Where(&models.Network{NetworkEntity: &models.NetworkEntity{
 		UserId:   uint32(userInfo.GetUserID()),
 		TenantId: uint32(userInfo.GetTenantID()),
-	}}).Where("name like ? OR cidr like ?", "%"+keyword+"%", "%"+keyword+"%").Offset(offset).Limit(pageSize).Find(&list).Error; err != nil {
+	}}).Where("name like ? OR c_id_r like ?", "%"+keyword+"%", "%"+keyword+"%").Offset(offset).Limit(pageSize).Find(&list).Error; err != nil {
 		return nil, err
 	}
 	return list, nil
@@ -145,7 +145,7 @@ func (q *networkQuery) CountNetworksWithKeyword(userInfo models.UserInfo, keywor
 	if err := db.Model(&models.Network{}).Where(&models.Network{NetworkEntity: &models.NetworkEntity{
 		UserId:   uint32(userInfo.GetUserID()),
 		TenantId: uint32(userInfo.GetTenantID()),
-	}}).Where("name like ? OR cidr like ?", "%"+keyword+"%", "%"+keyword+"%").Count(&count).Error; err != nil {
+	}}).Where("name like ? OR c_id_r like ?", "%"+keyword+"%", "%"+keyword+"%").Count(&count).Error; err != nil {
 		return 0, err
 	}
 	return count, nil

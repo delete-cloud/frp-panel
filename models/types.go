@@ -3,6 +3,7 @@ package models
 import (
 	"database/sql/driver"
 	"encoding/json"
+	"fmt"
 )
 
 type GormArray[T any] []T
@@ -24,5 +25,21 @@ func (j JSON[T]) Value() (driver.Value, error) {
 }
 
 func (j *JSON[T]) Scan(value interface{}) error {
-	return json.Unmarshal(value.([]byte), &j)
+	data, err := scanBytes(value)
+	if err != nil {
+		return err
+	}
+
+	return json.Unmarshal(data, j)
+}
+
+func scanBytes(value interface{}) ([]byte, error) {
+	switch v := value.(type) {
+	case []byte:
+		return v, nil
+	case string:
+		return []byte(v), nil
+	default:
+		return nil, fmt.Errorf("unsupported JSON scan type %T", value)
+	}
 }
