@@ -63,6 +63,32 @@ func TestJSONScanAcceptsBytes(t *testing.T) {
 	}
 }
 
+func TestGormArrayScanAcceptsSQLiteString(t *testing.T) {
+	var scanned GormArray[string]
+	if err := scanned.Scan(`["10.99.78.1","10.99.78.21"]`); err != nil {
+		t.Fatal(err)
+	}
+	if len(scanned) != 2 || scanned[0] != "10.99.78.1" || scanned[1] != "10.99.78.21" {
+		t.Fatalf("unexpected GormArray after string scan: %#v", scanned)
+	}
+}
+
+func TestGormArrayValueRoundTripsTags(t *testing.T) {
+	source := GormArray[string]{"10.99.78.1", "10.99.78.21"}
+	value, err := source.Value()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var scanned GormArray[string]
+	if err := scanned.Scan(value); err != nil {
+		t.Fatal(err)
+	}
+	if len(scanned) != len(source) || scanned[0] != source[0] || scanned[1] != source[1] {
+		t.Fatalf("GormArray round trip mismatch: got %#v want %#v", scanned, source)
+	}
+}
+
 func TestJSONValueRoundTripsACL(t *testing.T) {
 	source := JSON[*pb.AclConfig]{Data: testACL()}
 	value, err := source.Value()

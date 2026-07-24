@@ -13,7 +13,11 @@ func (p GormArray[T]) Value() (driver.Value, error) {
 }
 
 func (p *GormArray[T]) Scan(data interface{}) error {
-	return json.Unmarshal(data.([]byte), &p)
+	raw, err := scanBytes(data)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(raw, p)
 }
 
 type JSON[T any] struct {
