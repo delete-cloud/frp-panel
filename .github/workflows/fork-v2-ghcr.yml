@@ -1,0 +1,57 @@
+name: Fork v2 GHCR Build
+
+on:
+  push:
+    branches:
+      - build/v2-ghcr-91891ec
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: v2-91891ec
+      KO_DOCKER_REPO: ghcr.io/delete-cloud/frp-panel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: www/package.json
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.x"
+          cache-dependency-path: go.sum
+
+      - name: Run models tests
+        run: go test -race ./models -count=1
+
+      - name: Build frontend assets
+        run: |
+          cd www
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Setup ko
+        uses: ko-build/setup-ko@v0.9
+
+      - name: Login to GHCR and build/push multi-arch image
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | ko login ghcr.io --username "${{ github.actor }}" --password-stdin
+          IMAGE_REF="$(ko build ./cmd/frpp --sbom=none --bare --platform=linux/amd64,linux/arm64 -t "${RELEASE_TAG}")"
+          echo "PUBLISHED_IMAGE=${IMAGE_REF}"
+          echo "PUBLISHED_IMAGE=${IMAGE_REF}" >> "$GITHUB_STEP_SUMMARY"
